@@ -5,8 +5,11 @@
 package com.mycompany.terra_snack.view;
 
 import com.mycompany.terra_snack.dao.PesananDAO;
+import com.mycompany.terra_snack.dao.PesananReadDAO;
 import com.mycompany.terra_snack.dao.ProdukDAO;
+import com.mycompany.terra_snack.dao.ProdukReadDAO;
 import com.mycompany.terra_snack.dao.LaporanDAO;
+import com.mycompany.terra_snack.dao.LaporanDAOInterface;
 
 import com.mycompany.terra_snack.model.Pesanan;
 import com.mycompany.terra_snack.model.Produk;
@@ -26,15 +29,38 @@ import org.jfree.chart.ChartPanel;
 import org.jfree.chart.JFreeChart;
 import org.jfree.data.category.DefaultCategoryDataset;
 import java.awt.BorderLayout;
-import java.util.Map;
-
-import org.jfree.chart.ChartFactory;
-import org.jfree.chart.ChartPanel;
-import org.jfree.chart.JFreeChart;
-
-import org.jfree.data.category.DefaultCategoryDataset;
 
 /**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA DASHBOARDADMIN (VIEW):
+ * ============================================================================
+ * 1. SRP (Single Responsibility Principle):
+ *    - Bertanggung jawab KHUSUS untuk presentasi antarmuka pengguna (UI) Dashboard Admin,
+ *      visualisasi grafik chart (JFreeChart), dan menampilkan ringkasan metriks.
+ *    - Tidak lagi mencampurkan inisialisasi koneksi database atau query SQL langsung
+ *      di dalam metode UI form.
+ * 
+ * 2. DIP (Dependency Inversion Principle):
+ *    - Kelas tingkat tinggi ini TIDAK bergantung pada implementasi kelas konkret DAO
+ *      (PesananDAO, ProdukDAO, LaporanDAO).
+ *    - Bergantung pada Abstraksi Antarmuka (PesananReadDAO, ProdukReadDAO, LaporanDAOInterface).
+ *    - Menerapkan Dependency Injection melalui konstruktor.
+ * 
+ * 3. SIP / ISP (Interface Segregation Principle):
+ *    - Memanfaatkan antarmuka yang tersegregasi:
+ *      * PesananReadDAO: hanya untuk membaca pesanan (tidak membawa method insert/update).
+ *      * ProdukReadDAO: hanya untuk membaca produk (tidak membawa method mutasi produk).
+ *      * LaporanDAOInterface: antarmuka khusus laporan analitik dan pendapatan.
+ * 
+ * 4. OCP (Open/Closed Principle):
+ *    - Kode Dashboard tertutup untuk perubahan (Closed for modification), namun terbuka
+ *      untuk ekstensi implementasi baru (Open for extension) jika data dipindahkan ke
+ *      API eksternal atau database lain tanpa perlu menyentuh kode GUI.
+ * 
+ * 5. LSP (Liskov Substitution Principle):
+ *    - Mampu menerima kelas implementasi apapun yang memenuhi kontrak antarmuka
+ *      secara polimorfis tanpa menimbulkan error atau perilaku yang salah.
+ * ============================================================================
  *
  * @author ftih_28
  */
@@ -43,10 +69,28 @@ public class DashboardAdmin extends javax.swing.JFrame {
     private static final java.util.logging.Logger logger = java.util.logging.Logger
             .getLogger(DashboardAdmin.class.getName());
 
+    // DIP & SIP: Menggunakan tipe antarmuka (abstraksi) tersegmentasi
+    private final PesananReadDAO pesananDAO;
+    private final ProdukReadDAO produkDAO;
+    private final LaporanDAOInterface laporanDAO;
+
     /**
-     * Creates new form DashboardAdmin
+     * Default constructor:
+     * Menyediakan fallback default instance untuk kompatibilitas NetBeans GUI Builder.
      */
     public DashboardAdmin() {
+        this(new PesananDAO(), new ProdukDAO(), new LaporanDAO());
+    }
+
+    /**
+     * DIP & OCP: Constructor injection
+     * Memungkinkan injeksi mock atau implementasi DAO apapun dari luar secara fleksibel.
+     */
+    public DashboardAdmin(PesananReadDAO pesananDAO, ProdukReadDAO produkDAO, LaporanDAOInterface laporanDAO) {
+        this.pesananDAO = pesananDAO;
+        this.produkDAO = produkDAO;
+        this.laporanDAO = laporanDAO;
+
         initComponents();
 
         loadDashboard();
@@ -64,14 +108,8 @@ public class DashboardAdmin extends javax.swing.JFrame {
     private void loadDashboard() {
 
         try {
-
-            // DAO
-            PesananDAO pesananDAO = new PesananDAO();
-            ProdukDAO produkDAO = new ProdukDAO();
-            LaporanDAO laporanDAO = new LaporanDAO();
-
             // ==========================
-            // TOTAL PESANAN
+            // DIP: Mengambil TOTAL PESANAN via PesananReadDAO
             // ==========================
             List<Pesanan> listPesanan = pesananDAO.getAllPesanan();
 
@@ -79,7 +117,7 @@ public class DashboardAdmin extends javax.swing.JFrame {
                     String.valueOf(listPesanan.size()));
 
             // ==========================
-            // TOTAL PRODUK
+            // DIP: Mengambil TOTAL PRODUK via ProdukReadDAO
             // ==========================
             List<Produk> listProduk = produkDAO.getAllProduk();
 
@@ -87,7 +125,7 @@ public class DashboardAdmin extends javax.swing.JFrame {
                     String.valueOf(listProduk.size()));
 
             // ==========================
-            // TOTAL PENDAPATAN
+            // DIP: Mengambil TOTAL PENDAPATAN via LaporanDAOInterface
             // ==========================
             double totalPendapatan = laporanDAO.getTotalPendapatan();
 
@@ -116,7 +154,7 @@ public class DashboardAdmin extends javax.swing.JFrame {
             }
 
             // ==========================
-            // TABEL PRODUK TERLARIS
+            // DIP: TABEL PRODUK TERLARIS via LaporanDAOInterface
             // ==========================
             DefaultTableModel modelProduk = (DefaultTableModel) tblPesananTerlaris.getModel();
 
@@ -164,13 +202,14 @@ public class DashboardAdmin extends javax.swing.JFrame {
         timer.start();
     }
 
+    /**
+     * DIP: Memuat grafik pendapatan menggunakan data dari abstraksi LaporanDAOInterface
+     */
     private void loadGrafikPenjualan() {
 
         DefaultCategoryDataset dataset = new DefaultCategoryDataset();
 
-        LaporanDAO dao = new LaporanDAO();
-
-        double totalPendapatan = dao.getTotalPendapatan();
+        double totalPendapatan = laporanDAO.getTotalPendapatan();
 
         dataset.addValue(
                 totalPendapatan,
@@ -203,13 +242,14 @@ public class DashboardAdmin extends javax.swing.JFrame {
         pnlGrafikPenjualan.repaint();
     }
 
+    /**
+     * DIP: Memuat grafik produk terlaris menggunakan data dari abstraksi LaporanDAOInterface
+     */
     private void loadGrafikProdukTerlaris() {
 
         DefaultCategoryDataset dataset = new DefaultCategoryDataset();
 
-        LaporanDAO dao = new LaporanDAO();
-
-        Map<String, Integer> data = dao.getProdukTerlaris();
+        Map<String, Integer> data = laporanDAO.getProdukTerlaris();
 
         for (Map.Entry<String, Integer> item : data.entrySet()) {
 

@@ -4,66 +4,41 @@
  */
 package com.mycompany.terra_snack.services;
 
-import com.mycompany.terra_snack.database.DatabaseConnection;
+import com.mycompany.terra_snack.dao.UserDAO;
+import com.mycompany.terra_snack.dao.UserReadDAO;
 import com.mycompany.terra_snack.model.User;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 /**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA AUTHSERVICES:
+ * ============================================================================
+ * 1. SRP: Hanya mengurus logika autentikasi (login), tidak lagi menulis SQL
+ *    langsung (akses data didelegasikan ke UserDAO).
+ * 2. DIP: Bergantung pada abstraksi UserReadDAO melalui Constructor Injection,
+ *    bukan akses DatabaseConnection atau kelas konkret UserDAO.
+ * 3. SIP / ISP: Hanya mengonsumsi UserReadDAO (tidak butuh insert/update/delete).
+ * 4. LSP: Mengimplementasikan AuthServiceInterface secara konsisten.
+ * ============================================================================
  *
  * @author ftih_28
  */
-public class AuthServices {
+public class AuthServices implements AuthServiceInterface {
 
-      public User login(String username,
-                      String password) {
+    private final UserReadDAO userDAO;
 
-        String sql =
-                "SELECT * FROM users "
-                + "WHERE username=? "
-                + "AND password=?";
-
-        try (Connection conn =
-                     DatabaseConnection.getConnection();
-             PreparedStatement ps =
-                     conn.prepareStatement(sql)) {
-
-            ps.setString(1, username);
-            ps.setString(2, password);
-
-            ResultSet rs = ps.executeQuery();
-
-            if (rs.next()) {
-
-                User user = new User();
-
-                user.setUserId(
-                        rs.getInt("user_id"));
-
-                user.setNama(
-                        rs.getString("nama"));
-
-                user.setUsername(
-                        rs.getString("username"));
-
-                user.setPassword(
-                        rs.getString("password"));
-
-                user.setRole(
-                        rs.getString("role"));
-
-                user.setNoHp(
-                        rs.getString("no_hp"));
-
-                return user;
-            }
-
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-
-        return null;
+    public AuthServices() {
+        this(new UserDAO());
     }
-    
+
+    public AuthServices(UserReadDAO userDAO) {
+        this.userDAO = userDAO;
+    }
+
+    @Override
+    public User login(String username, String password) {
+        if (username == null || password == null) {
+            return null;
+        }
+        return userDAO.findByUsernameAndPassword(username, password);
+    }
 }

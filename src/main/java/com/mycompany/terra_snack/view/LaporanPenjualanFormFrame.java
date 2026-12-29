@@ -10,8 +10,18 @@ import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 
 import com.mycompany.terra_snack.dao.LaporanDAO;
+import com.mycompany.terra_snack.dao.PenjualanReportDAO;
 
 /**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA LAPORANPENJUALANFORMFRAME (VIEW):
+ * ============================================================================
+ * 1. SRP: Hanya bertugas menyajikan filter & tabel laporan penjualan.
+ * 2. DIP: Bergantung pada abstraksi PenjualanReportDAO (Constructor Injection),
+ *    bukan membuat `new LaporanDAO()` di dalam event tombol.
+ * 3. SIP / ISP: Hanya mengonsumsi PenjualanReportDAO (tidak dipaksa bergantung
+ *    pada method PendapatanReportDAO atau StatistikReportDAO).
+ * ============================================================================
  *
  * @author ADMIN
  */
@@ -20,7 +30,14 @@ public class LaporanPenjualanFormFrame extends javax.swing.JFrame {
     private static final java.util.logging.Logger logger = java.util.logging.Logger
             .getLogger(LaporanPenjualanFormFrame.class.getName());
 
+    private final PenjualanReportDAO penjualanReportDAO;
+
     public LaporanPenjualanFormFrame() {
+        this(new LaporanDAO());
+    }
+
+    public LaporanPenjualanFormFrame(PenjualanReportDAO penjualanReportDAO) {
+        this.penjualanReportDAO = penjualanReportDAO;
         initComponents();
     }
 
@@ -322,8 +339,7 @@ public class LaporanPenjualanFormFrame extends javax.swing.JFrame {
                 return;
             }
 
-            LaporanDAO dao = new LaporanDAO();
-            List<Object[]> laporan = dao.getLaporanPenjualanByTanggal(mulaiTanggal, sampaiTanggal);
+            List<Object[]> laporan = penjualanReportDAO.getLaporanPenjualanByTanggal(mulaiTanggal, sampaiTanggal);
 
             DefaultTableModel model = (DefaultTableModel) tblLaporanPenjualan.getModel();
             model.setRowCount(0);

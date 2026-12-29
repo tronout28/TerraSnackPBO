@@ -4,14 +4,13 @@
  */
 package com.mycompany.terra_snack.view;
 
-import com.mycompany.terra_snack.database.DatabaseConnection;
+import com.mycompany.terra_snack.dao.PesananDAO;
+import com.mycompany.terra_snack.dao.PesananManagementDAO;
+import com.mycompany.terra_snack.dao.PesananStatusDAO;
+import com.mycompany.terra_snack.dao.PesananWriteDAO;
 import com.mycompany.terra_snack.model.Pesanan;
 import com.mycompany.terra_snack.services.OrderService;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
+import com.mycompany.terra_snack.services.OrderServiceInterface;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -20,6 +19,16 @@ import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 
 /**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA PESANANFORM (VIEW):
+ * ============================================================================
+ * 1. SRP: Seluruh query SQL mentah dipindahkan ke PesananDAO. Form ini hanya
+ *    menangani tampilan UI, validasi input, dan koordinasi event pengguna.
+ * 2. DIP: Bergantung pada abstraksi antarmuka (Constructor Injection), bukan
+ *    DatabaseConnection atau kelas konkret OrderService/PesananDAO.
+ * 3. SIP / ISP: Menerima antarmuka spesifik (PesananManagementDAO,
+ *    PesananStatusDAO, PesananWriteDAO, OrderServiceInterface).
+ * ============================================================================
  *
  * @author LOQ
  */
@@ -28,16 +37,34 @@ public class PesananForm extends javax.swing.JFrame {
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(PesananForm.class.getName());
     private DefaultTableModel tableModel;
     private List<Pesanan> daftarPesanan;
-    private OrderService orderService;
+    private final OrderServiceInterface orderService;
+    private final PesananManagementDAO pesananManagementDAO;
+    private final PesananStatusDAO pesananStatusDAO;
+    private final PesananWriteDAO pesananWriteDAO;
     private Pesanan pesananSelected;
 
     /**
-     * Creates new form PesananForm
+     * Default constructor untuk kompatibilitas NetBeans GUI Builder.
      */
     public PesananForm() {
+        this(new OrderService(), new PesananDAO());
+    }
+
+    private PesananForm(OrderServiceInterface orderService, PesananDAO pesananDAO) {
+        this(orderService, pesananDAO, pesananDAO, pesananDAO);
+    }
+
+    public PesananForm(
+            OrderServiceInterface orderService,
+            PesananManagementDAO pesananManagementDAO,
+            PesananStatusDAO pesananStatusDAO,
+            PesananWriteDAO pesananWriteDAO) {
+        this.orderService = orderService;
+        this.pesananManagementDAO = pesananManagementDAO;
+        this.pesananStatusDAO = pesananStatusDAO;
+        this.pesananWriteDAO = pesananWriteDAO;
         initComponents();
         daftarPesanan = new ArrayList<>();
-        orderService = new OrderService();
         setupTable();
         loadPesananData();
     }
@@ -496,24 +523,25 @@ public class PesananForm extends javax.swing.JFrame {
         tableModel.setRowCount(0);
         daftarPesanan.clear();
 
-        String sql = "SELECT * FROM pesanan ORDER BY pesanan_id ASC";
-
-        try (Connection conn = DatabaseConnection.getConnection(); Statement stmt = conn.createStatement(); ResultSet rs = stmt.executeQuery(sql)) {
-
+        try {
+            List<Object[]> rows = pesananManagementDAO.getAllPesananLengkap();
             int no = 1;
-            while (rs.next()) {
-                Pesanan p = new Pesanan();
-                p.setPesananId(rs.getInt("pesanan_id"));
-                p.setPelangganId(rs.getInt("pelanggan_id"));
-                p.setTanggalPesanan(rs.getTimestamp("tanggal_pesanan"));
+            for (Object[] data : rows) {
+                int pesananId = (int) data[0];
+                String kodePesanan = (String) data[1];
+                int pelangganId = (int) data[2];
+                String jenisPesanan = (String) data[3];
+                Timestamp tanggalPesanan = (Timestamp) data[4];
+                String modeFulfillment = (String) data[5];
+                String catatan = (String) data[6];
+                double totalHarga = (double) data[7];
+                String statusPesanan = (String) data[8];
 
-                // Get additional fields from database
-                String kodePesanan = rs.getString("kode_pesanan");
-                String jenisPesanan = rs.getString("jenis_pesanan");
-                String modeFulfillment = rs.getString("metode_fulfillment");
-                String catatan = rs.getString("catatan");
-                double totalHarga = rs.getDouble("total_harga");
-                String statusPesanan = rs.getString("status_pesanan");
+                Pesanan p = new Pesanan();
+                p.setPesananId(pesananId);
+                p.setPelangganId(pelangganId);
+                p.setTanggalPesanan(tanggalPesanan);
+                p.setStatusPesanan(statusPesanan);
 
                 daftarPesanan.add(p);
 
@@ -532,8 +560,7 @@ public class PesananForm extends javax.swing.JFrame {
                 };
                 tableModel.addRow(row);
             }
-
-        } catch (SQLException e) {
+        } catch (Exception e) {
             JOptionPane.showMessageDialog(this,
                     "Error loading data: " + e.getMessage(),
                     "Database Error",
@@ -622,42 +649,28 @@ public class PesananForm extends javax.swing.JFrame {
             return;
         }
 
-        String sql = "INSERT INTO pesanan (kode_pesanan, pelanggan_id, jenis_pesanan, tanggal_pesanan, metode_fulfillment, catatan, total_harga, status_pesanan) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        boolean berhasil = pesananManagementDAO.insertPesananLengkap(
+                kodePesanan,
+                pelangganId,
+                jenisPesanan.equals("Jenis Pesanan") ? null : jenisPesanan,
+                Timestamp.valueOf(LocalDateTime.now()),
+                modeFulfillment.equals("Metode") ? null : modeFulfillment,
+                catatan.isEmpty() ? null : catatan,
+                totalHarga,
+                "MENUNGGU_PEMBAYARAN");
 
-        try (Connection conn = DatabaseConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-
-            ps.setString(1, kodePesanan);
-            ps.setInt(2, pelangganId);
-            ps.setString(3, jenisPesanan.equals("Jenis Pesanan") ? null : jenisPesanan);
-            ps.setTimestamp(4, Timestamp.valueOf(LocalDateTime.now()));
-            ps.setString(5, modeFulfillment.equals("Metode") ? null : modeFulfillment);
-            ps.setString(6, catatan.isEmpty() ? null : catatan);
-            ps.setDouble(7, totalHarga);
-            ps.setString(8, "MENUNGGU_PEMBAYARAN");
-
-            int rowsAffected = ps.executeUpdate();
-
-            if (rowsAffected > 0) {
-                JOptionPane.showMessageDialog(this,
-                        "Pesanan berhasil ditambahkan!\nKode Pesanan: " + kodePesanan,
-                        "Sukses",
-                        JOptionPane.INFORMATION_MESSAGE);
-                loadPesananData();
-                clearForm();
-            } else {
-                JOptionPane.showMessageDialog(this,
-                        "Gagal menambahkan pesanan!",
-                        "Error",
-                        JOptionPane.ERROR_MESSAGE);
-            }
-
-        } catch (SQLException e) {
+        if (berhasil) {
             JOptionPane.showMessageDialog(this,
-                    "Error: " + e.getMessage(),
-                    "Database Error",
+                    "Pesanan berhasil ditambahkan!\nKode Pesanan: " + kodePesanan,
+                    "Sukses",
+                    JOptionPane.INFORMATION_MESSAGE);
+            loadPesananData();
+            clearForm();
+        } else {
+            JOptionPane.showMessageDialog(this,
+                    "Gagal menambahkan pesanan!",
+                    "Error",
                     JOptionPane.ERROR_MESSAGE);
-            e.printStackTrace();
         }
     }
 
@@ -684,35 +697,18 @@ public class PesananForm extends javax.swing.JFrame {
         );
 
         if (selectedStatus != null && !selectedStatus.equals(currentStatus)) {
-            String sql = "UPDATE pesanan SET status_pesanan = ? WHERE pesanan_id = ?";
-
-            try (Connection conn = DatabaseConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-
-                ps.setString(1, selectedStatus);
-                ps.setInt(2, pesananSelected.getPesananId());
-
-                int rowsAffected = ps.executeUpdate();
-
-                if (rowsAffected > 0) {
-                    JOptionPane.showMessageDialog(this,
-                            "Status pesanan berhasil diupdate menjadi: " + selectedStatus,
-                            "Sukses",
-                            JOptionPane.INFORMATION_MESSAGE);
-                    loadPesananData();
-                    clearForm();
-                } else {
-                    JOptionPane.showMessageDialog(this,
-                            "Gagal mengupdate status pesanan!",
-                            "Error",
-                            JOptionPane.ERROR_MESSAGE);
-                }
-
-            } catch (SQLException e) {
+            if (pesananStatusDAO.updateStatusById(pesananSelected.getPesananId(), selectedStatus)) {
                 JOptionPane.showMessageDialog(this,
-                        "Error: " + e.getMessage(),
-                        "Database Error",
+                        "Status pesanan berhasil diupdate menjadi: " + selectedStatus,
+                        "Sukses",
+                        JOptionPane.INFORMATION_MESSAGE);
+                loadPesananData();
+                clearForm();
+            } else {
+                JOptionPane.showMessageDialog(this,
+                        "Gagal mengupdate status pesanan!",
+                        "Error",
                         JOptionPane.ERROR_MESSAGE);
-                e.printStackTrace();
             }
         }
     }
@@ -744,34 +740,18 @@ public class PesananForm extends javax.swing.JFrame {
                 return;
             }
 
-            String sql = "DELETE FROM pesanan WHERE pesanan_id = ?";
-
-            try (Connection conn = DatabaseConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-
-                ps.setInt(1, pesananSelected.getPesananId());
-
-                int rowsAffected = ps.executeUpdate();
-
-                if (rowsAffected > 0) {
-                    JOptionPane.showMessageDialog(this,
-                            "Pesanan berhasil dihapus!",
-                            "Sukses",
-                            JOptionPane.INFORMATION_MESSAGE);
-                    loadPesananData();
-                    clearForm();
-                } else {
-                    JOptionPane.showMessageDialog(this,
-                            "Gagal menghapus pesanan!",
-                            "Error",
-                            JOptionPane.ERROR_MESSAGE);
-                }
-
-            } catch (SQLException e) {
+            if (pesananWriteDAO.delete(pesananSelected.getPesananId())) {
                 JOptionPane.showMessageDialog(this,
-                        "Error: " + e.getMessage(),
-                        "Database Error",
+                        "Pesanan berhasil dihapus!",
+                        "Sukses",
+                        JOptionPane.INFORMATION_MESSAGE);
+                loadPesananData();
+                clearForm();
+            } else {
+                JOptionPane.showMessageDialog(this,
+                        "Gagal menghapus pesanan!",
+                        "Error",
                         JOptionPane.ERROR_MESSAGE);
-                e.printStackTrace();
             }
         }
     }

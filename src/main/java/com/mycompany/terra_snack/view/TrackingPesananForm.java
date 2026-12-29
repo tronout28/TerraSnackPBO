@@ -8,25 +8,52 @@ package com.mycompany.terra_snack.view;
  *
  * @author ASUS
  */
-import com.mycompany.terra_snack.database.DatabaseConnection;
+import com.mycompany.terra_snack.dao.PesananDAO;
+import com.mycompany.terra_snack.dao.PesananStatusDAO;
+import com.mycompany.terra_snack.dao.PesananTrackingDAO;
 import java.awt.Color;
 import java.awt.Font;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
+import java.util.List;
+import java.util.Map;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
+/**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA TRACKINGPESANANFORM (VIEW):
+ * ============================================================================
+ * 1. SRP: Seluruh query SQL mentah dipindahkan ke PesananDAO. Form ini hanya
+ *    bertanggung jawab atas tampilan tracking, indikator progres, dan interaksi.
+ * 2. DIP: Bergantung pada abstraksi PesananTrackingDAO dan PesananStatusDAO
+ *    melalui Constructor Injection.
+ * 3. SIP / ISP: Hanya mengonsumsi antarmuka tracking dan update status tanpa
+ *    dipaksa bergantung pada operasi CRUD penuh atau manajemen pesanan lengkap.
+ * ============================================================================
+ *
+ * @author ASUS
+ */
 public class TrackingPesananForm extends javax.swing.JFrame {
 
+    private final PesananTrackingDAO trackingDAO;
+    private final PesananStatusDAO statusDAO;
     private DefaultTableModel tableModel;
     private int selectedPesananId = -1;
     private String selectedKodePesanan = "";
 
     public TrackingPesananForm() {
+        this(new PesananDAO());
+    }
+
+    private TrackingPesananForm(PesananDAO pesananDAO) {
+        this(pesananDAO, pesananDAO);
+    }
+
+    public TrackingPesananForm(PesananTrackingDAO trackingDAO, PesananStatusDAO statusDAO) {
+        this.trackingDAO = trackingDAO;
+        this.statusDAO = statusDAO;
         initComponents();
         setLocationRelativeTo(null);
         initTable();
@@ -63,26 +90,19 @@ public class TrackingPesananForm extends javax.swing.JFrame {
     private void loadTabelPesanan() {
         tableModel.setRowCount(0);
 
-        String sql = "SELECT ps.pesanan_id, ps.kode_pesanan, pl.nama, "
-                + "ps.tanggal_pesanan, ps.total_harga, ps.status_pesanan "
-                + "FROM pesanan ps "
-                + "JOIN pelanggan pl ON ps.pelanggan_id = pl.pelanggan_id "
-                + "ORDER BY ps.tanggal_pesanan DESC";
-
-        try (Connection conn = DatabaseConnection.getConnection(); java.sql.Statement stmt = conn.createStatement(); ResultSet rs = stmt.executeQuery(sql)) {
-
-            while (rs.next()) {
+        try {
+            List<Object[]> rows = trackingDAO.getAllTrackingRows();
+            for (Object[] data : rows) {
                 Object[] row = {
-                    rs.getInt("pesanan_id"),
-                    rs.getString("kode_pesanan"),
-                    rs.getString("nama"),
-                    rs.getTimestamp("tanggal_pesanan"),
-                    "Rp " + String.format("%,d", (int) rs.getDouble("total_harga")),
-                    formatStatus(rs.getString("status_pesanan"))
+                    data[0],
+                    data[1],
+                    data[2],
+                    data[3],
+                    "Rp " + String.format("%,d", (int) ((Number) data[4]).doubleValue()),
+                    formatStatus((String) data[5])
                 };
                 tableModel.addRow(row);
             }
-
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this,
                     "Error load data: " + e.getMessage(),
@@ -102,31 +122,19 @@ public class TrackingPesananForm extends javax.swing.JFrame {
 
         tableModel.setRowCount(0);
 
-        String sql = "SELECT ps.pesanan_id, ps.kode_pesanan, pl.nama, "
-                + "ps.tanggal_pesanan, ps.total_harga, ps.status_pesanan "
-                + "FROM pesanan ps "
-                + "JOIN pelanggan pl ON ps.pelanggan_id = pl.pelanggan_id "
-                + "WHERE ps.kode_pesanan LIKE ? OR pl.nama LIKE ? "
-                + "ORDER BY ps.tanggal_pesanan DESC";
-
-        try (Connection conn = DatabaseConnection.getConnection(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
-            pstmt.setString(1, "%" + keyword + "%");
-            pstmt.setString(2, "%" + keyword + "%");
-            ResultSet rs = pstmt.executeQuery();
-
-            while (rs.next()) {
+        try {
+            List<Object[]> rows = trackingDAO.searchTrackingRows(keyword);
+            for (Object[] data : rows) {
                 Object[] row = {
-                    rs.getInt("pesanan_id"),
-                    rs.getString("kode_pesanan"),
-                    rs.getString("nama"),
-                    rs.getTimestamp("tanggal_pesanan"),
-                    "Rp " + String.format("%,d", (int) rs.getDouble("total_harga")),
-                    formatStatus(rs.getString("status_pesanan"))
+                    data[0],
+                    data[1],
+                    data[2],
+                    data[3],
+                    "Rp " + String.format("%,d", (int) ((Number) data[4]).doubleValue()),
+                    formatStatus((String) data[5])
                 };
                 tableModel.addRow(row);
             }
-
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this,
                     "Error mencari data: " + e.getMessage(),
@@ -167,26 +175,16 @@ public class TrackingPesananForm extends javax.swing.JFrame {
             return;
         }
 
-        String sql = "SELECT ps.kode_pesanan, ps.pesanan_id, "
-                + "pl.nama, pl.no_hp, "
-                + "ps.tanggal_pesanan, ps.metode_fulfillment, "
-                + "ps.total_harga, ps.catatan, ps.status_pesanan "
-                + "FROM pesanan ps "
-                + "JOIN pelanggan pl ON ps.pelanggan_id = pl.pelanggan_id "
-                + "WHERE ps.kode_pesanan = ?";
+        try {
+            Map<String, Object> detail = trackingDAO.getDetailTrackingByKode(kodePesanan);
 
-        try (Connection conn = DatabaseConnection.getConnection(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
-            pstmt.setString(1, kodePesanan);
-            ResultSet rs = pstmt.executeQuery();
-
-            if (rs.next()) {
-                String namaCustomer = rs.getString("nama");
-                Timestamp tanggalPesanan = rs.getTimestamp("tanggal_pesanan");
-                String metode = rs.getString("metode_fulfillment");
-                double totalHarga = rs.getDouble("total_harga");
-                String catatan = rs.getString("catatan");
-                String status = rs.getString("status_pesanan");
+            if (detail != null) {
+                String namaCustomer = (String) detail.get("nama");
+                Timestamp tanggalPesanan = (Timestamp) detail.get("tanggal_pesanan");
+                String metode = (String) detail.get("metode_fulfillment");
+                double totalHarga = ((Number) detail.get("total_harga")).doubleValue();
+                String catatan = (String) detail.get("catatan");
+                String status = (String) detail.get("status_pesanan");
 
                 // Tampilkan ke JLabel
                 lblOrderId.setText("Order ID: " + kodePesanan);
@@ -199,14 +197,13 @@ public class TrackingPesananForm extends javax.swing.JFrame {
 
                 lblMethod.setText("Method: " + metode);
                 lblTotal.setText("Total: Rp " + String.format("%,d", (int) totalHarga));
-                lblNote.setText("Note: " + (catatan.isEmpty() ? "-" : catatan));
+                lblNote.setText("Note: " + (catatan == null || catatan.isEmpty() ? "-" : catatan));
 
                 // Update progress indicator
                 updateProgressIndicator(status);
 
                 // Set combo box ke status saat ini
                 setComboBoxStatus(status);
-
             }
 
         } catch (Exception e) {
@@ -401,15 +398,7 @@ public class TrackingPesananForm extends javax.swing.JFrame {
 
         if (konfirmasi == JOptionPane.YES_OPTION) {
             try {
-                String sql = "UPDATE pesanan SET status_pesanan = ? WHERE kode_pesanan = ?";
-                Connection conn = DatabaseConnection.getConnection();
-                PreparedStatement pstmt = conn.prepareStatement(sql);
-                pstmt.setString(1, statusDB);
-                pstmt.setString(2, selectedKodePesanan);
-
-                int rowsAffected = pstmt.executeUpdate();
-
-                if (rowsAffected > 0) {
+                if (statusDAO.updateStatusByKode(selectedKodePesanan, statusDB)) {
                     JOptionPane.showMessageDialog(this,
                             "Status berhasil diupdate!",
                             "Sukses", JOptionPane.INFORMATION_MESSAGE);
@@ -418,7 +407,6 @@ public class TrackingPesananForm extends javax.swing.JFrame {
                     loadTabelPesanan();
                     loadDetailPesanan(selectedKodePesanan);
                 }
-
             } catch (Exception e) {
                 JOptionPane.showMessageDialog(this,
                         "Error update status: " + e.getMessage(),

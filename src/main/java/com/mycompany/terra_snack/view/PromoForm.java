@@ -4,21 +4,35 @@
  */
 package com.mycompany.terra_snack.view;
 
+import com.mycompany.terra_snack.dao.PromoDAO;
+import com.mycompany.terra_snack.dao.PromoDAOInterface;
 import com.mycompany.terra_snack.model.Promo;
 import java.util.List;
 
 /**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA PROMOFORM (VIEW):
+ * ============================================================================
+ * 1. SRP: Hanya menangani antarmuka pengelolaan data promo.
+ * 2. DIP: Bergantung pada abstraksi PromoDAOInterface (Constructor Injection),
+ *    bukan kelas konkret PromoDAO.
+ * ============================================================================
  *
  * @author YodhaAce
  */
 public class PromoForm extends javax.swing.JFrame {
 
-    private com.mycompany.terra_snack.dao.PromoDAO promoDAO = new com.mycompany.terra_snack.dao.PromoDAO();
+    private final PromoDAOInterface promoDAO;
 
     /**
-     * Creates new form PromoForm1
+     * Default constructor untuk kompatibilitas NetBeans GUI Builder.
      */
     public PromoForm() {
+        this(new PromoDAO());
+    }
+
+    public PromoForm(PromoDAOInterface promoDAO) {
+        this.promoDAO = promoDAO;
         initComponents();
         loadDataToTable();
     }
