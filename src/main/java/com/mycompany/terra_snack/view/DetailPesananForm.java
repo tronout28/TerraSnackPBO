@@ -10,9 +10,13 @@ import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 
 import com.mycompany.terra_snack.dao.DetailPesananDAO;
+import com.mycompany.terra_snack.dao.DetailPesananDAOInterface;
 import com.mycompany.terra_snack.dao.PesananDAO;
+import com.mycompany.terra_snack.dao.PesananReadDAO;
 import com.mycompany.terra_snack.dao.ProdukDAO;
+import com.mycompany.terra_snack.dao.ProdukReadDAO;
 import com.mycompany.terra_snack.dao.VarianProdukDAO;
+import com.mycompany.terra_snack.dao.VarianProdukReadDAO;
 import com.mycompany.terra_snack.model.ComboItem;
 import com.mycompany.terra_snack.model.DetailPesanan;
 import com.mycompany.terra_snack.model.Pesanan;
@@ -20,6 +24,17 @@ import com.mycompany.terra_snack.model.Produk;
 import com.mycompany.terra_snack.model.VarianProduk;
 
 /**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA DETAILPESANANFORM (VIEW):
+ * ============================================================================
+ * 1. SRP: Hanya mengurus antarmuka pengelolaan detail item pesanan.
+ * 2. DIP: Bergantung pada abstraksi antarmuka DAO (Constructor Injection).
+ * 3. SIP / ISP: Menggunakan antarmuka paling sempit yang dibutuhkan:
+ *    - DetailPesananDAOInterface (read + write detail pesanan)
+ *    - PesananReadDAO (hanya membaca daftar pesanan untuk ComboBox)
+ *    - ProdukReadDAO (hanya membaca daftar produk untuk ComboBox)
+ *    - VarianProdukReadDAO (hanya membaca daftar varian untuk ComboBox)
+ * ============================================================================
  *
  * @author LOQ
  */
@@ -27,18 +42,30 @@ public class DetailPesananForm extends javax.swing.JFrame {
 
     private static final java.util.logging.Logger logger = java.util.logging.Logger
             .getLogger(DetailPesananForm.class.getName());
-    private DetailPesananDAO detailDAO = new DetailPesananDAO();
-    private PesananDAO pesananDAO = new PesananDAO();
-    private ProdukDAO produkDAO = new ProdukDAO();
-    private VarianProdukDAO varianDAO = new VarianProdukDAO();
+    private final DetailPesananDAOInterface detailDAO;
+    private final PesananReadDAO pesananDAO;
+    private final ProdukReadDAO produkDAO;
+    private final VarianProdukReadDAO varianDAO;
 
     private DefaultTableModel model;
     private int selectedId = -1;
 
     /**
-     * Creates new form DetailPesananForm
+     * Default constructor untuk kompatibilitas NetBeans GUI Builder.
      */
     public DetailPesananForm() {
+        this(new DetailPesananDAO(), new PesananDAO(), new ProdukDAO(), new VarianProdukDAO());
+    }
+
+    public DetailPesananForm(
+            DetailPesananDAOInterface detailDAO,
+            PesananReadDAO pesananDAO,
+            ProdukReadDAO produkDAO,
+            VarianProdukReadDAO varianDAO) {
+        this.detailDAO = detailDAO;
+        this.pesananDAO = pesananDAO;
+        this.produkDAO = produkDAO;
+        this.varianDAO = varianDAO;
         initComponents();
         model = (DefaultTableModel) JDetail.getModel();
 

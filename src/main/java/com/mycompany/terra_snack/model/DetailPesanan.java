@@ -7,11 +7,25 @@ package com.mycompany.terra_snack.model;
 import java.math.BigDecimal;
 
 /**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA KELAS DETAIL PESANAN (MODEL):
+ * ============================================================================
+ * 1. SRP (Single Responsibility Principle):
+ *    - Kelas ini bertanggung jawab secara khusus memuat data rincian item pesanan
+ *      (detail pesanan).
+ *    - Menyediakan konstruktor yang tepat untuk setiap atribut (termasuk catatan)
+ *      tanpa mencampurkan logika hitung pembayaran atau operasi database.
+ * 
+ * 2. OCP (Open/Closed Principle):
+ *    - Terbuka untuk penambahan properti baru (melalui overload konstruktor/subclass)
+ *      tanpa merusak kode pemanggil yang menggunakan konstruktor sebelumnya.
+ * ============================================================================
  *
  * @author ftih_28
  */
 public class DetailPesanan {
 
+    // Atribut data item pesanan
     private int detailId;
     private int pesananId;
     private int produkId;
@@ -21,13 +35,21 @@ public class DetailPesanan {
     private BigDecimal subtotal;
     private String catatan;
 
+    // Konstruktor default
     public DetailPesanan() {
     }
 
+    // Konstruktor tanpa catatan (backward compatibility)
     public DetailPesanan(int detailId, int pesananId, int produkId,
             int varianId, int qty, BigDecimal hargaSatuan,
             BigDecimal subtotal) {
+        this(detailId, pesananId, produkId, varianId, qty, hargaSatuan, subtotal, null);
+    }
 
+    // Konstruktor lengkap termasuk atribut catatan
+    public DetailPesanan(int detailId, int pesananId, int produkId,
+            int varianId, int qty, BigDecimal hargaSatuan,
+            BigDecimal subtotal, String catatan) {
         this.detailId = detailId;
         this.pesananId = pesananId;
         this.produkId = produkId;
@@ -38,6 +60,7 @@ public class DetailPesanan {
         this.catatan = catatan;
     }
 
+    // Getter dan Setter
     public int getDetailId() {
         return detailId;
     }
@@ -94,9 +117,7 @@ public class DetailPesanan {
         this.subtotal = subtotal;
     }
 
-    
-
-     public String getCatatan() {
+    public String getCatatan() {
         return catatan;
     }
 

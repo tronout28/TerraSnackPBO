@@ -9,23 +9,43 @@ package com.mycompany.terra_snack.view;
  * @author ASUS
  */
 import com.mycompany.terra_snack.dao.PembayaranDAO;
-import com.mycompany.terra_snack.database.DatabaseConnection;
+import com.mycompany.terra_snack.dao.PembayaranDAOInterface;
+import com.mycompany.terra_snack.dao.PesananDAO;
+import com.mycompany.terra_snack.dao.PesananStatusDAO;
 import java.awt.Color;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import java.util.List;
 import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 
+/**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA FORMUPLOADPEMBAYARAN (VIEW):
+ * ============================================================================
+ * 1. SRP: Seluruh query SQL mentah dipindahkan ke PembayaranDAO dan PesananDAO.
+ *    Form ini hanya bertanggung jawab atas tampilan UI dan interaksi verifikasi.
+ * 2. DIP: Bergantung pada abstraksi PembayaranDAOInterface dan PesananStatusDAO
+ *    melalui Constructor Injection.
+ * 3. SIP / ISP: Untuk tabel pesanan, hanya bergantung pada PesananStatusDAO
+ *    (khusus update status), tidak dipaksa terikat pada CRUD/tracking pesanan.
+ * ============================================================================
+ *
+ * @author ASUS
+ */
 public class FormUploadPembayaran extends javax.swing.JFrame {
 
-    private PembayaranDAO pembayaranDAO;
+    private final PembayaranDAOInterface pembayaranDAO;
+    private final PesananStatusDAO pesananStatusDAO;
     private DefaultTableModel tableModel;
     private int selectedPembayaranId = -1;
     private String selectedKodePesanan = "";
 
     public FormUploadPembayaran() {
-        pembayaranDAO = new PembayaranDAO();
+        this(new PembayaranDAO(), new PesananDAO());
+    }
+
+    public FormUploadPembayaran(PembayaranDAOInterface pembayaranDAO, PesananStatusDAO pesananStatusDAO) {
+        this.pembayaranDAO = pembayaranDAO;
+        this.pesananStatusDAO = pesananStatusDAO;
         initComponents();
         setLocationRelativeTo(null);
         initTable();
@@ -53,29 +73,11 @@ public class FormUploadPembayaran extends javax.swing.JFrame {
     private void loadPembayaran() {
         tableModel.setRowCount(0);
 
-        // SQL Query JOIN 3 tabel: pembayaran, pesanan, pelanggan
-        String sql = "SELECT p.pembayaran_id, ps.kode_pesanan, pl.nama, "
-                + "ps.total_harga, p.status_verifikasi, p.tanggal_upload "
-                + "FROM pembayaran p "
-                + "JOIN pesanan ps ON p.pesanan_id = ps.pesanan_id "
-                + "JOIN pelanggan pl ON ps.pelanggan_id = pl.pelanggan_id "
-                + "WHERE p.status_verifikasi = 'MENUNGGU' "
-                + "ORDER BY p.tanggal_upload DESC";
-
-        try (Connection conn = DatabaseConnection.getConnection(); java.sql.Statement stmt = conn.createStatement(); ResultSet rs = stmt.executeQuery(sql)) {
-
-            while (rs.next()) {
-                Object[] row = {
-                    rs.getInt("pembayaran_id"),
-                    rs.getString("kode_pesanan"),
-                    rs.getString("nama"),
-                    "Rp " + String.format("%,d", (int) rs.getDouble("total_harga")),
-                    rs.getString("status_verifikasi"),
-                    rs.getTimestamp("tanggal_upload")
-                };
+        try {
+            List<Object[]> rows = pembayaranDAO.getPembayaranMenunggu();
+            for (Object[] row : rows) {
                 tableModel.addRow(row);
             }
-
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this,
                     "Error load data: " + e.getMessage(),
@@ -95,33 +97,11 @@ public class FormUploadPembayaran extends javax.swing.JFrame {
 
         tableModel.setRowCount(0);
 
-        String sql = "SELECT p.pembayaran_id, ps.kode_pesanan, pl.nama, "
-                + "ps.total_harga, p.status_verifikasi, p.tanggal_upload "
-                + "FROM pembayaran p "
-                + "JOIN pesanan ps ON p.pesanan_id = ps.pesanan_id "
-                + "JOIN pelanggan pl ON ps.pelanggan_id = pl.pelanggan_id "
-                + "WHERE (ps.kode_pesanan LIKE ? OR pl.nama LIKE ?) "
-                + "AND p.status_verifikasi = 'MENUNGGU' "
-                + "ORDER BY p.tanggal_upload DESC";
-
-        try (Connection conn = DatabaseConnection.getConnection(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
-            pstmt.setString(1, "%" + keyword + "%");
-            pstmt.setString(2, "%" + keyword + "%");
-            ResultSet rs = pstmt.executeQuery();
-
-            while (rs.next()) {
-                Object[] row = {
-                    rs.getInt("pembayaran_id"),
-                    rs.getString("kode_pesanan"),
-                    rs.getString("nama"),
-                    "Rp " + String.format("%,d", (int) rs.getDouble("total_harga")),
-                    rs.getString("status_verifikasi"),
-                    rs.getTimestamp("tanggal_upload")
-                };
+        try {
+            List<Object[]> rows = pembayaranDAO.searchPembayaranMenunggu(keyword);
+            for (Object[] row : rows) {
                 tableModel.addRow(row);
             }
-
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this,
                     "Error mencari data: " + e.getMessage(),
@@ -145,30 +125,20 @@ public class FormUploadPembayaran extends javax.swing.JFrame {
         int pembayaranId = (int) tableModel.getValueAt(selectedRow, 0);
 
         try {
-            // 3. Query database untuk mengambil nama file bukti_qris
-            String sql = "SELECT bukti_qris FROM pembayaran WHERE pembayaran_id = ?";
-            Connection conn = DatabaseConnection.getConnection();
-            PreparedStatement pstmt = conn.prepareStatement(sql);
-            pstmt.setInt(1, pembayaranId);
-            ResultSet rs = pstmt.executeQuery();
+            // 3. Ambil nama file bukti_qris melalui abstraksi PembayaranDAOInterface
+            String namaFile = pembayaranDAO.getBuktiQrisById(pembayaranId);
 
-            // 4. Tampilkan pesan berdasarkan hasil query
-            if (rs.next()) {
-                String namaFile = rs.getString("bukti_qris");
-
-                if (namaFile != null && !namaFile.trim().isEmpty()) {
-                    // Jika nama file ada di database
-                    JOptionPane.showMessageDialog(this,
-                            "Nama File Bukti Pembayaran:\n\n" + namaFile,
-                            "Informasi Bukti QRIS",
-                            JOptionPane.INFORMATION_MESSAGE);
-                } else {
-                    // Jika field bukti_qris NULL atau kosong
-                    JOptionPane.showMessageDialog(this,
-                            "Pelanggan belum mengupload bukti pembayaran.",
-                            "Bukti Tidak Tersedia",
-                            JOptionPane.WARNING_MESSAGE);
-                }
+            // 4. Tampilkan pesan berdasarkan hasil
+            if (namaFile != null && !namaFile.trim().isEmpty()) {
+                JOptionPane.showMessageDialog(this,
+                        "Nama File Bukti Pembayaran:\n\n" + namaFile,
+                        "Informasi Bukti QRIS",
+                        JOptionPane.INFORMATION_MESSAGE);
+            } else {
+                JOptionPane.showMessageDialog(this,
+                        "Pelanggan belum mengupload bukti pembayaran.",
+                        "Bukti Tidak Tersedia",
+                        JOptionPane.WARNING_MESSAGE);
             }
 
         } catch (Exception e) {
@@ -209,9 +179,9 @@ public class FormUploadPembayaran extends javax.swing.JFrame {
                 // Update status pembayaran via DAO
                 pembayaranDAO.updateStatus(selectedPembayaranId, statusBaru, catatan);
 
-                // Jika disetujui, update status pesanan jadi DIPROSES
+                // Jika disetujui, update status pesanan jadi DIPROSES via PesananStatusDAO
                 if (disetujui) {
-                    updateStatusPesanan(selectedKodePesanan, "DIPROSES");
+                    pesananStatusDAO.updateStatusByKode(selectedKodePesanan, "DIPROSES");
                 }
 
                 JOptionPane.showMessageDialog(this,
@@ -225,21 +195,6 @@ public class FormUploadPembayaran extends javax.swing.JFrame {
                         "Error update status: " + e.getMessage(),
                         "Error", JOptionPane.ERROR_MESSAGE);
             }
-        }
-    }
-
-    // Helper method untuk update status pesanan
-    private void updateStatusPesanan(String kodePesanan, String statusBaru) {
-        String sql = "UPDATE pesanan SET status_pesanan = ? WHERE kode_pesanan = ?";
-
-        try (Connection conn = DatabaseConnection.getConnection(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
-            pstmt.setString(1, statusBaru);
-            pstmt.setString(2, kodePesanan);
-            pstmt.executeUpdate();
-
-        } catch (Exception e) {
-            System.err.println("Error update status pesanan: " + e.getMessage());
         }
     }
 

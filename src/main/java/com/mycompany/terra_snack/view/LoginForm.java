@@ -4,12 +4,26 @@
  */
 package com.mycompany.terra_snack.view;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 
 import com.mycompany.terra_snack.model.User;
+import com.mycompany.terra_snack.services.AuthServiceInterface;
 import com.mycompany.terra_snack.services.AuthServices;
 
 /**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA LOGINFORM (VIEW):
+ * ============================================================================
+ * 1. SRP: Hanya mengurus tampilan login, validasi input UI, dan navigasi.
+ * 2. DIP: Bergantung pada abstraksi AuthServiceInterface (Constructor Injection),
+ *    bukan instansiasi langsung kelas konkret AuthServices di event handler.
+ * 3. OCP: Navigasi berdasarkan role memakai Map<String, Supplier<JFrame>>
+ *    sehingga role baru dapat didaftarkan tanpa mengubah blok if-else login.
+ * ============================================================================
  *
  * @author ftih_28
  */
@@ -18,13 +32,31 @@ public class LoginForm extends javax.swing.JFrame {
     private static final java.util.logging.Logger logger = java.util.logging.Logger
             .getLogger(LoginForm.class.getName());
 
+    private final AuthServiceInterface authService;
+    private final Map<String, Supplier<JFrame>> roleDashboards;
+
     /**
-     * Creates new form LoginForm
+     * Default constructor untuk kompatibilitas NetBeans GUI Builder.
      */
     public LoginForm() {
-        initComponents();
-        System.out.println("DashboardStaff berhasil dibuka");
+        this(new AuthServices(), createDefaultRoleDashboards());
+    }
 
+    /**
+     * DIP & OCP: Constructor Injection untuk layanan autentikasi & peta navigasi role.
+     */
+    public LoginForm(AuthServiceInterface authService, Map<String, Supplier<JFrame>> roleDashboards) {
+        this.authService = authService;
+        this.roleDashboards = roleDashboards;
+        initComponents();
+        System.out.println("LoginForm berhasil dibuka");
+    }
+
+    private static Map<String, Supplier<JFrame>> createDefaultRoleDashboards() {
+        Map<String, Supplier<JFrame>> map = new HashMap<>();
+        map.put("STAFF", DashboardStaff::new);
+        map.put("ADMIN", DashboardAdmin::new);
+        return map;
     }
 
     /**
@@ -174,56 +206,40 @@ public class LoginForm extends javax.swing.JFrame {
         }
 
         try {
-
-            AuthServices authService = new AuthServices();
-
             User user = authService.login(username, password);
 
             if (user != null) {
 
-                String role = user.getRole().trim();
+                String role = user.getRole().trim().toUpperCase();
 
                 System.out.println("Login berhasil");
                 System.out.println("Nama : " + user.getNama());
                 System.out.println("Role : " + role);
 
-                if (role.equalsIgnoreCase("STAFF")) {
+                // OCP: Lookup dashboard berdasarkan role tanpa if-else hardcoded
+                Supplier<JFrame> dashboardSupplier = roleDashboards.get(role);
+
+                if (dashboardSupplier != null) {
 
                     JOptionPane.showMessageDialog(
                             this,
-                            "Login Berhasil sebagai STAFF",
+                            "Login Berhasil sebagai " + role,
                             "Sukses",
                             JOptionPane.INFORMATION_MESSAGE);
 
                     try {
-
-                        DashboardStaff dashboard = new DashboardStaff();
-
+                        JFrame dashboard = dashboardSupplier.get();
                         dashboard.setLocationRelativeTo(null);
                         dashboard.setVisible(true);
-
                         this.dispose();
-
                     } catch (Exception e) {
-
                         e.printStackTrace();
-
                         JOptionPane.showMessageDialog(
                                 this,
-                                "Gagal membuka Dashboard Staff\n\n"
-                                        + e.getMessage(),
+                                "Gagal membuka Dashboard " + role + "\n\n" + e.getMessage(),
                                 "Error",
                                 JOptionPane.ERROR_MESSAGE);
                     }
-
-                } else if (role.equalsIgnoreCase("ADMIN")) {
-
-                    DashboardAdmin admin = new DashboardAdmin();
-
-                    admin.setLocationRelativeTo(null);
-                    admin.setVisible(true);
-
-                    dispose();
 
                 } else {
 

@@ -9,6 +9,7 @@ package com.mycompany.terra_snack.view;
  * @author ADMIN
  */
 import com.mycompany.terra_snack.dao.EventBazarDAO;
+import com.mycompany.terra_snack.dao.EventBazarDAOInterface;
 import com.mycompany.terra_snack.model.EventBazar;
  
 import java.text.ParseException;
@@ -21,6 +22,13 @@ import javax.swing.event.ListSelectionEvent;
 import javax.swing.table.DefaultTableModel;
  
 /**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA EVENTBAZARFORMFRAME (VIEW):
+ * ============================================================================
+ * 1. SRP: Hanya bertanggung jawab atas presentasi UI dan validasi input form.
+ * 2. DIP: Bergantung pada abstraksi EventBazarDAOInterface (Constructor Injection),
+ *    bukan kelas konkret EventBazarDAO.
+ * ============================================================================
  *
  * @author ADMIN
  */
@@ -33,8 +41,8 @@ public class EventBazarFormFrame extends javax.swing.JFrame {
     // ditimpa NetBeans walau form ini dibuka lagi di Design view)
     // =========================================================================
  
-    /** DAO untuk akses tabel event_bazar di database */
-    private final EventBazarDAO eventBazarDAO = new EventBazarDAO();
+    /** DIP: Bergantung pada abstraksi antarmuka EventBazarDAOInterface */
+    private final EventBazarDAOInterface eventBazarDAO;
  
     /** Model tabel, dipasang manual agar tabel bisa dibuat read-only */
     private DefaultTableModel modelEvent;
@@ -43,9 +51,14 @@ public class EventBazarFormFrame extends javax.swing.JFrame {
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
  
     /**
-     * Creates new form LaporanPenjualanFormFrame
+     * Default constructor untuk kompatibilitas NetBeans GUI Builder.
      */
     public EventBazarFormFrame() {
+        this(new EventBazarDAO());
+    }
+
+    public EventBazarFormFrame(EventBazarDAOInterface eventBazarDAO) {
+        this.eventBazarDAO = eventBazarDAO;
         initComponents();
         initCustomComponents(); // <-- tambahan: setup tabel, load data, dll
     }

@@ -4,22 +4,40 @@
  */
 package com.mycompany.terra_snack.view;
 
+import com.mycompany.terra_snack.dao.ProdukDAO;
+import com.mycompany.terra_snack.dao.ProdukDAOInterface;
+import com.mycompany.terra_snack.dao.VarianProdukDAO;
+import com.mycompany.terra_snack.dao.VarianProdukDAOInterface;
 import com.mycompany.terra_snack.model.Produk;
 import java.util.List;
 
 /**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA PRODUKFORM (VIEW):
+ * ============================================================================
+ * 1. SRP: Hanya mengurus tampilan dan interaksi form produk & varian.
+ * 2. DIP: Bergantung pada abstraksi ProdukDAOInterface & VarianProdukDAOInterface
+ *    (Constructor Injection), bukan kelas konkret ProdukDAO / VarianProdukDAO.
+ *    Field PromoDAO yang tidak terpakai juga dihapus.
+ * ============================================================================
  *
  * @author YodhaAce
  */
 public class ProdukForm extends javax.swing.JFrame {
 
-    /**
-     * Creates new form ProdukForm1
-     */
-    private com.mycompany.terra_snack.dao.ProdukDAO produkDAO = new com.mycompany.terra_snack.dao.ProdukDAO();
-    private com.mycompany.terra_snack.dao.PromoDAO promoDAO = new com.mycompany.terra_snack.dao.PromoDAO();
+    private final ProdukDAOInterface produkDAO;
+    private final VarianProdukDAOInterface varianDAO;
 
+    /**
+     * Default constructor untuk kompatibilitas NetBeans GUI Builder.
+     */
     public ProdukForm() {
+        this(new ProdukDAO(), new VarianProdukDAO());
+    }
+
+    public ProdukForm(ProdukDAOInterface produkDAO, VarianProdukDAOInterface varianDAO) {
+        this.produkDAO = produkDAO;
+        this.varianDAO = varianDAO;
         initComponents();
         loadDataToTable();
         aturLebarKolomOtomatis(tblProduk);
@@ -45,7 +63,7 @@ public class ProdukForm extends javax.swing.JFrame {
             };
             model.addRow(rowProduk);
 
-            List<com.mycompany.terra_snack.model.VarianProduk> listVarian = produkDAO.getVarianByProduk(p.getProdukId());
+            List<com.mycompany.terra_snack.model.VarianProduk> listVarian = varianDAO.getByProdukId(p.getProdukId());
             for (com.mycompany.terra_snack.model.VarianProduk v : listVarian) {
                 Object[] rowVarian = {
                     v.getVarianId(), // REVISI: Menampilkan ID asli Varian dari database
@@ -499,7 +517,7 @@ public class ProdukForm extends javax.swing.JFrame {
             v.setNamaVarian(varianInput);
             v.setStokVarian(Integer.parseInt(tfStok.getText()));
 
-            if (produkDAO.insertVarian(v)) {
+            if (varianDAO.insert(v)) {
                 javax.swing.JOptionPane.showMessageDialog(this, "Varian rasa baru berhasil ditambahkan!");
                 btnRefreshActionPerformed(evt);
             } else {
@@ -539,7 +557,7 @@ public class ProdukForm extends javax.swing.JFrame {
             v.setNamaVarian(tfVarian.getText().trim());
             v.setStokVarian(Integer.parseInt(tfStok.getText()));
 
-            if (produkDAO.updateVarian(v)) {
+            if (varianDAO.update(v)) {
                 javax.swing.JOptionPane.showMessageDialog(this, "Varian rasa berhasil diperbarui!");
                 btnRefreshActionPerformed(evt);
             } else {
@@ -580,7 +598,7 @@ public class ProdukForm extends javax.swing.JFrame {
 
         if (konfirmasi == javax.swing.JOptionPane.YES_OPTION) {
             if (namaLengkapDiTabel.contains(" - ")) {
-                if (produkDAO.deleteVarian(id)) {
+                if (varianDAO.delete(id)) {
                     javax.swing.JOptionPane.showMessageDialog(this, "Varian rasa berhasil dihapus!");
                     btnRefreshActionPerformed(evt);
                 } else {
@@ -616,7 +634,7 @@ public class ProdukForm extends javax.swing.JFrame {
             };
             model.addRow(row);
 
-            List<com.mycompany.terra_snack.model.VarianProduk> listVarian = produkDAO.getVarianByProduk(p.getProdukId());
+            List<com.mycompany.terra_snack.model.VarianProduk> listVarian = varianDAO.getByProdukId(p.getProdukId());
             for (com.mycompany.terra_snack.model.VarianProduk v : listVarian) {
                 Object[] rowVarian = {
                     v.getVarianId(),

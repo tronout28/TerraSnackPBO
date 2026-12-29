@@ -4,33 +4,43 @@
  */
 package com.mycompany.terra_snack.view;
 
-import com.mycompany.terra_snack.database.DatabaseConnection;
+import com.mycompany.terra_snack.dao.PelangganDAO;
+import com.mycompany.terra_snack.dao.PelangganDAOInterface;
 import com.mycompany.terra_snack.model.Pelanggan;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
 
 /**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA PELANGGANFORM (VIEW):
+ * ============================================================================
+ * 1. SRP: Seluruh query SQL mentah dipindahkan ke PelangganDAO.
+ *    Form ini hanya bertanggung jawab atas tampilan UI dan validasi input.
+ * 2. DIP: Bergantung pada abstraksi PelangganDAOInterface (Constructor Injection),
+ *    bukan akses DatabaseConnection atau kelas konkret PelangganDAO.
+ * ============================================================================
  *
  * @author LOQ
  */
 public class PelangganForm extends javax.swing.JFrame {
 
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(PelangganForm.class.getName());
+    private final PelangganDAOInterface pelangganDAO;
     private DefaultTableModel tableModel;
     private List<Pelanggan> daftarPelanggan;
     private Pelanggan pelangganSelected;
 
     /**
-     * Creates new form PelangganForm
+     * Default constructor untuk kompatibilitas NetBeans GUI Builder.
      */
     public PelangganForm() {
+        this(new PelangganDAO());
+    }
+
+    public PelangganForm(PelangganDAOInterface pelangganDAO) {
+        this.pelangganDAO = pelangganDAO;
         initComponents();
         daftarPelanggan = new ArrayList<>();
         setupTable();
@@ -455,27 +465,12 @@ public class PelangganForm extends javax.swing.JFrame {
             tableModel.setRowCount(0);
             daftarPelanggan.clear();
 
-            String sql = "SELECT * FROM pelanggan ORDER BY pelanggan_id ASC";
-
-            try (Connection conn = DatabaseConnection.getConnection(); Statement stmt = conn.createStatement(); ResultSet rs = stmt.executeQuery(sql)) {
-
+            try {
+                List<Pelanggan> list = pelangganDAO.getAllPelanggan();
                 int no = 1;
-                while (rs.next()) {
-                    Pelanggan p = new Pelanggan();
-                    p.setPelangganId(rs.getInt("pelanggan_id"));
-                    p.setNama(rs.getString("nama"));
-                    p.setAlamat(rs.getString("alamat"));
-                    p.setNoHp(rs.getString("no_hp"));
-
-                    // Handle email if column exists
-                    String email = "";
-                    try {
-                        email = rs.getString("email");
-                    } catch (SQLException e) {
-                        email = "-";
-                    }
-
+                for (Pelanggan p : list) {
                     daftarPelanggan.add(p);
+                    String email = p.getEmail();
 
                     Object[] row = {
                         no++,
@@ -487,8 +482,7 @@ public class PelangganForm extends javax.swing.JFrame {
                     };
                     tableModel.addRow(row);
                 }
-
-            } catch (SQLException e) {
+            } catch (Exception e) {
                 JOptionPane.showMessageDialog(this,
                         "Error loading data: " + e.getMessage(),
                         "Database Error",
@@ -564,38 +558,24 @@ public class PelangganForm extends javax.swing.JFrame {
             return;
         }
 
-        String sql = "INSERT INTO pelanggan (nama, email, no_hp, alamat) VALUES (?, ?, ?, ?)";
+        Pelanggan p = new Pelanggan();
+        p.setNama(nama);
+        p.setEmail(email.isEmpty() ? null : email);
+        p.setNoHp(noHp);
+        p.setAlamat(alamat);
 
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-
-            ps.setString(1, nama);
-            ps.setString(2, email.isEmpty() ? null : email);
-            ps.setString(3, noHp);
-            ps.setString(4, alamat);
-
-            int rowsAffected = ps.executeUpdate();
-
-            if (rowsAffected > 0) {
-                JOptionPane.showMessageDialog(this,
-                    "Pelanggan berhasil ditambahkan!",
-                    "Sukses",
-                    JOptionPane.INFORMATION_MESSAGE);
-                loadPelangganData();
-                clearForm();
-            } else {
-                JOptionPane.showMessageDialog(this,
-                    "Gagal menambahkan pelanggan!",
-                    "Error",
-                    JOptionPane.ERROR_MESSAGE);
-            }
-
-        } catch (SQLException e) {
+        if (pelangganDAO.insert(p)) {
             JOptionPane.showMessageDialog(this,
-                "Error: " + e.getMessage(),
-                "Database Error",
+                "Pelanggan berhasil ditambahkan!",
+                "Sukses",
+                JOptionPane.INFORMATION_MESSAGE);
+            loadPelangganData();
+            clearForm();
+        } else {
+            JOptionPane.showMessageDialog(this,
+                "Gagal menambahkan pelanggan!",
+                "Error",
                 JOptionPane.ERROR_MESSAGE);
-            e.printStackTrace();
         }
     }
 
@@ -651,39 +631,25 @@ public class PelangganForm extends javax.swing.JFrame {
             JOptionPane.YES_NO_OPTION);
 
         if (confirm == JOptionPane.YES_OPTION) {
-            String sql = "UPDATE pelanggan SET nama = ?, email = ?, no_hp = ?, alamat = ? WHERE pelanggan_id = ?";
+            Pelanggan p = new Pelanggan();
+            p.setPelangganId(pelangganId);
+            p.setNama(nama);
+            p.setEmail(email.isEmpty() ? null : email);
+            p.setNoHp(noHp);
+            p.setAlamat(alamat);
 
-            try (Connection conn = DatabaseConnection.getConnection();
-                 PreparedStatement ps = conn.prepareStatement(sql)) {
-
-                ps.setString(1, nama);
-                ps.setString(2, email.isEmpty() ? null : email);
-                ps.setString(3, noHp);
-                ps.setString(4, alamat);
-                ps.setInt(5, pelangganId);
-
-                int rowsAffected = ps.executeUpdate();
-
-                if (rowsAffected > 0) {
-                    JOptionPane.showMessageDialog(this,
-                        "Data pelanggan berhasil diupdate!",
-                        "Sukses",
-                        JOptionPane.INFORMATION_MESSAGE);
-                    loadPelangganData();
-                    clearForm();
-                } else {
-                    JOptionPane.showMessageDialog(this,
-                        "Gagal mengupdate data pelanggan!",
-                        "Error",
-                        JOptionPane.ERROR_MESSAGE);
-                }
-
-            } catch (SQLException e) {
+            if (pelangganDAO.update(p)) {
                 JOptionPane.showMessageDialog(this,
-                    "Error: " + e.getMessage(),
-                    "Database Error",
+                    "Data pelanggan berhasil diupdate!",
+                    "Sukses",
+                    JOptionPane.INFORMATION_MESSAGE);
+                loadPelangganData();
+                clearForm();
+            } else {
+                JOptionPane.showMessageDialog(this,
+                    "Gagal mengupdate data pelanggan!",
+                    "Error",
                     JOptionPane.ERROR_MESSAGE);
-                e.printStackTrace();
             }
         }
     }
@@ -708,46 +674,30 @@ public class PelangganForm extends javax.swing.JFrame {
         if (confirm == JOptionPane.YES_OPTION) {
             int successCount = 0;
             int failCount = 0;
-            
-            String sql = "DELETE FROM pelanggan WHERE pelanggan_id = ?";
 
-            try (Connection conn = DatabaseConnection.getConnection();
-                 PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int row : selectedRows) {
+                String idPelangganStr = tableModel.getValueAt(row, 1).toString();
+                int pelangganId = Integer.parseInt(idPelangganStr.replace("PLG-", ""));
 
-                for (int row : selectedRows) {
-                    String idPelangganStr = tableModel.getValueAt(row, 1).toString();
-                    int pelangganId = Integer.parseInt(idPelangganStr.replace("PLG-", ""));
-                    
-                    ps.setInt(1, pelangganId);
-                    int rowsAffected = ps.executeUpdate();
-                    
-                    if (rowsAffected > 0) {
-                        successCount++;
-                    } else {
-                        failCount++;
-                    }
+                if (pelangganDAO.delete(pelangganId)) {
+                    successCount++;
+                } else {
+                    failCount++;
                 }
-
-                String message = "Berhasil menghapus " + successCount + " pelanggan.";
-                if (failCount > 0) {
-                    message += "\nGagal menghapus " + failCount + " pelanggan.";
-                }
-                
-                JOptionPane.showMessageDialog(this,
-                    message,
-                    "Hasil Hapus",
-                    JOptionPane.INFORMATION_MESSAGE);
-                
-                loadPelangganData();
-                clearForm();
-
-            } catch (SQLException e) {
-                JOptionPane.showMessageDialog(this,
-                    "Error: " + e.getMessage(),
-                    "Database Error",
-                    JOptionPane.ERROR_MESSAGE);
-                e.printStackTrace();
             }
+
+            String message = "Berhasil menghapus " + successCount + " pelanggan.";
+            if (failCount > 0) {
+                message += "\nGagal menghapus " + failCount + " pelanggan.";
+            }
+
+            JOptionPane.showMessageDialog(this,
+                message,
+                "Hasil Hapus",
+                JOptionPane.INFORMATION_MESSAGE);
+
+            loadPelangganData();
+            clearForm();
         }
     }
 

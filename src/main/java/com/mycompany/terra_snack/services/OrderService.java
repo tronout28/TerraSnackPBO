@@ -9,20 +9,34 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.mycompany.terra_snack.dao.PesananDAO;
+import com.mycompany.terra_snack.dao.PesananDAOInterface;
 import com.mycompany.terra_snack.model.Pesanan;
 
 /**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA ORDERSERVICE:
+ * ============================================================================
+ * 1. SRP: Bertanggung jawab atas aturan bisnis alur status pesanan.
+ * 2. DIP: Bergantung pada abstraksi PesananDAOInterface (Constructor Injection),
+ *    bukan kelas konkret PesananDAO.
+ * 3. LSP: Mengimplementasikan OrderServiceInterface secara konsisten.
+ * ============================================================================
  *
  * @author Tannn939
  */
-public class OrderService {
+public class OrderService implements OrderServiceInterface {
 
-    private final PesananDAO pesananDAO;
+    private final PesananDAOInterface pesananDAO;
 
     public OrderService() {
-        this.pesananDAO = new PesananDAO();
+        this(new PesananDAO());
     }
 
+    public OrderService(PesananDAOInterface pesananDAO) {
+        this.pesananDAO = pesananDAO;
+    }
+
+    @Override
     public boolean buatPesanan(int pelangganId) {
 
         if (pelangganId <= 0) {
@@ -47,12 +61,14 @@ public class OrderService {
         return hasil;
     }
 
+    @Override
     public List<Pesanan> getAllPesanan() {
         List<Pesanan> list = pesananDAO.getAllPesanan();
         System.out.println("[OrderService] Total pesanan ditemukan: " + list.size());
         return list;
     }
 
+    @Override
     public Pesanan getPesananById(int pesananId) {
 
         Pesanan pesanan = pesananDAO.getPesananById(pesananId);
@@ -66,18 +82,22 @@ public class OrderService {
         return pesanan;
     }
 
+    @Override
     public boolean verifikasiPembayaran(int pesananId) {
         return ubahStatus(pesananId, "MENUNGGU_PEMBAYARAN", "DIPROSES");
     }
 
+    @Override
     public boolean tandaiSiap(int pesananId) {
         return ubahStatus(pesananId, "DIPROSES", "SIAP");
     }
 
+    @Override
     public boolean selesaikanPesanan(int pesananId) {
         return ubahStatus(pesananId, "SIAP", "SELESAI");
     }
 
+    @Override
     public boolean tolakPesanan(int pesananId) {
 
         Pesanan pesanan = pesananDAO.getPesananById(pesananId);
@@ -104,6 +124,7 @@ public class OrderService {
         return hasil;
     }
 
+    @Override
     public boolean hapusPesanan(int pesananId) {
 
         Pesanan pesanan = pesananDAO.getPesananById(pesananId);

@@ -4,22 +4,33 @@
  */
 package com.mycompany.terra_snack.dao;
 
-/**
- *
- * @author YodhaAce
- */
 import com.mycompany.terra_snack.database.DatabaseConnection;
 import com.mycompany.terra_snack.model.Promo;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
-public class PromoDAO {
+/**
+ * ============================================================================
+ * PENERAPAN PRINSIP SOLID PADA PROMODAO:
+ * ============================================================================
+ * 1. SRP: Hanya bertanggung jawab atas persistensi tabel `promo`.
+ * 2. DIP: Mengimplementasikan PromoDAOInterface sebagai abstraksi.
+ * 3. SIP / ISP: Kontrak dipisah menjadi PromoReadDAO dan PromoWriteDAO.
+ * 4. LSP: Memenuhi seluruh kontrak antarmuka secara konsisten.
+ * ============================================================================
+ *
+ * @author YodhaAce
+ */
+public class PromoDAO implements PromoDAOInterface {
 
+    @Override
     public List<Promo> getAllPromo() {
         List<Promo> list = new ArrayList<>();
         String sql = "SELECT * FROM promo";
-        try (Connection conn = DatabaseConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
                 Promo pr = new Promo(
@@ -40,9 +51,11 @@ public class PromoDAO {
         return list;
     }
 
+    @Override
     public boolean insertPromo(Promo pr) {
         String sql = "INSERT INTO promo (kode_promo, nama_promo, jenis_diskon, nilai_diskon, tanggal_mulai, tanggal_selesai, status) VALUES (?, ?, ?, ?, ?, ?, ?)";
-        try (Connection conn = DatabaseConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setString(1, pr.getKodePromo());
             ps.setString(2, pr.getNamaPromo());
@@ -59,9 +72,11 @@ public class PromoDAO {
         }
     }
 
+    @Override
     public boolean updatePromo(Promo pr) {
         String sql = "UPDATE promo SET kode_promo = ?, nama_promo = ?, jenis_diskon = ?, nilai_diskon = ?, tanggal_mulai = ?, tanggal_selesai = ?, status = ? WHERE promo_id = ?";
-        try (Connection conn = DatabaseConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setString(1, pr.getKodePromo());
             ps.setString(2, pr.getNamaPromo());
@@ -79,9 +94,11 @@ public class PromoDAO {
         }
     }
 
+    @Override
     public boolean deletePromo(int promoId) {
         String sql = "DELETE FROM promo WHERE promo_id = ?";
-        try (Connection conn = DatabaseConnection.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setInt(1, promoId);
             return ps.executeUpdate() > 0;
